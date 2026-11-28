@@ -62,6 +62,10 @@ def import_modules(modules):
 def subinterpreters_supported(modules):
   if not has_subinterpreters:
     return False
+  # these extension modules are not usable in isolated interpreters, and
+  # probing them creates an interpreter in the parent before workers fork
+  if any(module in modules for module in ("uvloop", "winloop", "psutil", "pymasque")):
+    return False
   try:
     interpreter = concurrent.interpreters.create()
   except Exception:
