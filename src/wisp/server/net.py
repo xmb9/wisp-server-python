@@ -18,7 +18,6 @@ iface_addr_ipv6 = None
 dns_order = "verbatim"
 
 tcp_size = 256*1024
-socket_buffer = 8*1024*1024
 block_loopback = False
 block_private = False
 block_udp = False
@@ -161,17 +160,7 @@ class TCPConnection:
         limit=tcp_size,
         local_addr=(local_addr, 0) if local_addr else None,
       )
-   
-    sock = None
-    if hasattr(self.tcp_writer, "get_extra_info"):
-      sock = self.tcp_writer.get_extra_info("socket")
-    if sock is not None:
-      try:
-        sock.setsockopt(socket.SOL_SOCKET, socket.SO_SNDBUF, socket_buffer)
-        sock.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, socket_buffer)
-      except OSError:
-        pass
-   
+  
   async def recv(self):
     return await self.tcp_reader.read(tcp_size)
   
