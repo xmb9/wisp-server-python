@@ -18,6 +18,7 @@ iface_addr_ipv6 = None
 dns_order = "verbatim"
 
 tcp_size = 256*1024
+notsent_lowat = 64*1024
 block_loopback = False
 block_private = False
 block_udp = False
@@ -78,6 +79,14 @@ def get_source_ip(addr_str):
   if iface_name:
     raise TypeError(f"network interface does not support ipv{ip_addr.version}")
   return None
+
+def tune_socket(sock):
+  if sock is None or not hasattr(socket, "TCP_NOTSENT_LOWAT"):
+    return
+  try:
+    sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NOTSENT_LOWAT, notsent_lowat)
+  except OSError:
+    pass
 
 async def get_ip_async(host, port, stream_type):
   loop = asyncio.get_running_loop()
@@ -148,6 +157,7 @@ class TCPConnection:
       proxy = Proxy.from_url(proxy_url, rdns=proxy_dns)
       proxy_dest = self.hostname if proxy_dns else addr_str
       sock = await proxy.connect(dest_host=proxy_dest, dest_port=self.port)
+      tune_socket(sock)
       self.tcp_reader, self.tcp_writer = await asyncio.open_connection(
         limit=tcp_size, 
         sock=sock
@@ -160,6 +170,7 @@ class TCPConnection:
         limit=tcp_size,
         local_addr=(local_addr, 0) if local_addr else None,
       )
+      tune_socket(self.tcp_writer.get_extra_info("socket"))
   
   async def recv(self):
     return await self.tcp_reader.read(tcp_size)
