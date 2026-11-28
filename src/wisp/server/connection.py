@@ -87,7 +87,9 @@ class WispConnection:
     self.active_streams = {}
     self.client_ip = client_ip
     self.id = id
-    self.send_queue = asyncio.Queue()
+    # bound the shared writer queue so the tcp read loop applies backpressure
+    # instead of buffering unbounded data and bloating latency under load
+    self.send_queue = asyncio.Queue(maxsize=8)
     self.writer_task = asyncio.create_task(self._write_loop())
 
   async def _write_loop(self):
