@@ -8,7 +8,7 @@ from websockets.exceptions import ConnectionClosed
 from wisp.server import ratelimit
 from wisp.server import net
 
-queue_size = 128
+queue_size = 8192
 static_path = None
 
 #how long a stream has to finish connecting, in seconds
@@ -87,12 +87,25 @@ class WispConnection:
     self.active_streams = {}
     self.client_ip = client_ip
     self.id = id
+    self.send_queue = asyncio.Queue()
+    self.writer_task = asyncio.create_task(self._write_loop())
+
+  async def _write_loop(self):
+    while True:
+      data = await self.send_queue.get()
+      try:
+        await self.ws.send(data)
+      except Exception:
+        return
+
+  async def send(self, data):
+    await self.send_queue.put(data)
   
   #send the initial CONTINUE packet
   async def setup(self):
     continue_payload = struct.pack(continue_format, queue_size)
     continue_packet = struct.pack(packet_format, 0x03, 0) + continue_payload
-    await self.ws.send(continue_packet)
+    await self.send(continue_packet)
 
   async def new_stream(self, stream_id, payload):
     #parse the stream type and destination from the connect payload
@@ -169,7 +182,7 @@ class WispConnection:
         buffer_remaining = stream["queue"].maxsize - stream["queue"].qsize()
         continue_payload = struct.pack(continue_format, buffer_remaining)
         continue_packet = struct.pack(packet_format, 0x03, stream_id) + continue_payload
-        await self.ws.send(continue_packet)
+        await self.send(continue_packet)
     
 
     #writing to the tcp socket failed - close the whole stream
@@ -192,7 +205,7 @@ class WispConnection:
 
       await ratelimit.limit_client_bandwidth(self.client_ip, len(data_packet), "tcp")
       try:
-        await self.ws.send(data_packet)
+        await self.send(data_packet)
       except Exception:
         break #the websocket closed
 
@@ -203,7 +216,7 @@ class WispConnection:
     close_payload = struct.pack(close_format, reason)
     close_packet = struct.pack(packet_format, 0x04, stream_id) + close_payload
     try:
-      await self.ws.send(close_packet)
+      await self.send(close_packet)
     except Exception:
       pass #the websocket already closed
   
@@ -292,6 +305,8 @@ class WispConnection:
         reason = struct.unpack(close_format, payload)[0]
         self.close_stream(stream_id)
   
+    self.writer_task.cancel()
+
     #close all active streams when the websocket disconnects
     for stream_id in list(self.active_streams.keys()):
       self.close_stream(stream_id)

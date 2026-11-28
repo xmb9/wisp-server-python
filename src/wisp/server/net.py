@@ -4,7 +4,6 @@ import ipaddress
 import logging
 
 import asyncudp
-import psutil
 from python_socks.async_.asyncio import Proxy
 try:
   import pymasque
@@ -18,7 +17,7 @@ iface_addr_ipv4 = None
 iface_addr_ipv6 = None
 dns_order = "verbatim"
 
-tcp_size = 64*1024
+tcp_size = 256*1024
 block_loopback = False
 block_private = False
 block_udp = False
@@ -62,6 +61,7 @@ def get_ip(host, port, stream_type):
 
 #find the ip address of a network interface such as a vpn
 def get_nic_ip(iface_name, socket_family=socket.AF_INET):
+  import psutil
   all_addrs = psutil.net_if_addrs()
   if not iface_name in all_addrs:
     raise ValueError(f"interface {iface_name} not found. valid values: {list(all_addrs.keys())}")
