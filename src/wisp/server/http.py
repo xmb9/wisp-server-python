@@ -174,6 +174,6 @@ async def main(args):
   async with serve(
     connection_handler, args.host, int(args.port), 
     reuse_port=reuse_port, process_request=request_handler, 
-    compression=None, server_header=server_header
+    compression=None, server_header=server_header, ping_interval=None
   ):
     await asyncio.Future()
