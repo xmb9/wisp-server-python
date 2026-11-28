@@ -8,7 +8,7 @@ from websockets.exceptions import ConnectionClosed
 from wisp.server import ratelimit
 from wisp.server import net
 
-queue_size = 4096
+queue_size = 8192
 static_path = None
 
 #how long a stream has to finish connecting, in seconds
@@ -91,46 +91,12 @@ class WispConnection:
     self.writer_task = asyncio.create_task(self._write_loop())
 
   async def _write_loop(self):
-    # batch small control frames into one websocket write, but send large data
-    # frames individually so they are not held behind other streams
-    pending = []
-    held = None
     while True:
-      if held is not None:
-        data = held
-        held = None
-      else:
-        data = await self.send_queue.get()
-
-      if len(data) > 4096:
-        if pending:
-          try:
-            await self.ws.send(b"".join(pending))
-          except Exception:
-            return
-          pending.clear()
-        try:
-          await self.ws.send(data)
-        except Exception:
-          return
-        continue
-
-      pending.append(data)
-      while True:
-        try:
-          nxt = self.send_queue.get_nowait()
-        except asyncio.QueueEmpty:
-          break
-        if len(nxt) > 4096:
-          held = nxt
-          break
-        pending.append(nxt)
-
+      data = await self.send_queue.get()
       try:
-        await self.ws.send(b"".join(pending))
+        await self.ws.send(data)
       except Exception:
         return
-      pending.clear()
 
   async def send(self, data):
     await self.send_queue.put(data)
@@ -233,15 +199,11 @@ class WispConnection:
         self.close_stream(stream_id)
         return
         
-      length = len(data)
-      if length == 0: #connection closed
+      if len(data) == 0: #connection closed
         break
-      packet = stream["packet"]
-      struct.pack_into(packet_format, packet, 0, 0x02, stream_id)
-      packet[5:5+length] = data
-      data_packet = bytes(packet[:5+length])
+      data_packet = struct.pack(packet_format, 0x02, stream_id) + data
 
-      await ratelimit.limit_client_bandwidth(self.client_ip, length, "tcp")
+      await ratelimit.limit_client_bandwidth(self.client_ip, len(data_packet), "tcp")
       try:
         await self.send(data_packet)
       except Exception:
@@ -319,7 +281,6 @@ class WispConnection:
           "conn": None,
           "type": None,
           "queue": asyncio.Queue(queue_size),
-          "packet": bytearray(5 + net.tcp_size),
           "connect_task": connect_task,
           "ws_to_tcp_task": None,
           "tcp_to_ws_task": None,
