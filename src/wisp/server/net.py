@@ -163,13 +163,31 @@ class TCPConnection:
         sock=sock
       )
     else:
-      local_addr = get_source_ip(addr_str)
-      self.tcp_reader, self.tcp_writer = await asyncio.open_connection(
-        host=addr_str, 
-        port=self.port,
-        limit=tcp_size,
-        local_addr=(local_addr, 0) if local_addr else None,
-      )
+      if iface_name:
+        #bind to the device instead of just setting a source address, so the
+        #kernel routes the connection through it and picks its address
+        family = socket.AF_INET6 if parse_ip(addr_str).version == 6 else socket.AF_INET
+        sock = socket.socket(family, socket.SOCK_STREAM)
+        sock.setblocking(False)
+        sock.setsockopt(socket.SOL_SOCKET, socket.SO_BINDTODEVICE, iface_name.encode())
+        tune_socket(sock)
+        try:
+          await asyncio.get_running_loop().sock_connect(sock, (addr_str, self.port))
+        except Exception:
+          sock.close()
+          raise
+        self.tcp_reader, self.tcp_writer = await asyncio.open_connection(
+          limit=tcp_size,
+          sock=sock,
+        )
+      else:
+        local_addr = get_source_ip(addr_str)
+        self.tcp_reader, self.tcp_writer = await asyncio.open_connection(
+          host=addr_str, 
+          port=self.port,
+          limit=tcp_size,
+          local_addr=(local_addr, 0) if local_addr else None,
+        )
       tune_socket(self.tcp_writer.get_extra_info("socket"))
   
   async def recv(self):
