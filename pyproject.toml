@@ -11,10 +11,11 @@ package-dir = {"" = "src"}
 
 [project]
 name = "wisp-python"
-version = "0.11.0"
+version = "0.12.0"
 license = "AGPL-3.0-or-later"
 authors = [
   {name="ading2210"},
+  {name="xmb9"}
 ]
 description = "An implementation of a Wisp proxy server in Python"
 readme = "README.md"
