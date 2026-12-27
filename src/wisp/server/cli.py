@@ -47,12 +47,18 @@ def run_async(func, *args, **kwargs):
   except KeyboardInterrupt:
     pass
 
-def run_http(args):
+def setup_logging(log_level):
   logging.basicConfig(
     format=log_format,
-    level=getattr(logging, args.log_level.upper()),
-    datefmt=log_datefmt
+    level=getattr(logging, log_level.upper()),
+    datefmt=log_datefmt,
+    force=True
   )
+  logging.getLogger("websockets").setLevel(logging.WARNING)
+  logging.getLogger("urllib3").setLevel(logging.WARNING)
+
+def run_http(args):
+  setup_logging(args.log_level)
   run_async(http.main, args)
 
 def import_modules(modules):
@@ -94,7 +100,7 @@ def run_subinterpreters(thread_count, args):
   def thread_func():
     interpreter = concurrent.interpreters.create()
     interpreter.call(run_http, args)
-    
+
   threads = []
   for i in range(0, int(thread_count)):
     thread = threading.Thread(target=thread_func, daemon=True)
@@ -133,11 +139,7 @@ def main():
   parser.add_argument("--blacklist", default=None, help="The path of a blacklist file with blacklisted destinations. One destination per line, and it can be a hostname, an ip address, or an ip range in cidr notation. Lines starting with # are ignored.")
   args = parser.parse_args()
 
-  logging.basicConfig(
-    format="[%(asctime)s] %(levelname)-8s %(message)s",
-    level=getattr(logging, args.log_level.upper()),
-    datefmt="%Y/%m/%d - %H:%M:%S"
-  )
+  setup_logging(args.log_level)
   logging.info(f"running wisp-server-python v{wisp.version} (async)")
 
   if args.proxy and args.proxy == "warp" and has_pymasque == False:
@@ -164,7 +166,7 @@ def main():
     if threads == 0:
       threads = multiprocessing.cpu_count()
     logging.info(f"running using {threads} threads")
-    
+
     subinterpreter_modules = []
     if event_loop == "uvloop":
       subinterpreter_modules.append("uvloop")
@@ -179,7 +181,7 @@ def main():
       run_subinterpreters(threads, args)
     else:
       run_processes(threads, args)
-  
+
   else:
     if threads != 0:
       logging.warning("the --threads option is not supported on this platform")
