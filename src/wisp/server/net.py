@@ -18,7 +18,7 @@ iface_addr_ipv6 = None
 dns_order = "verbatim"
 
 tcp_size = 256*1024
-notsent_lowat = 64*1024
+notsent_lowat = None
 block_loopback = False
 block_private = False
 block_udp = False
@@ -80,8 +80,12 @@ def get_source_ip(addr_str):
     raise TypeError(f"network interface does not support ipv{ip_addr.version}")
   return None
 
+def set_tunnel_optimization(enabled):
+  global notsent_lowat
+  notsent_lowat = 64*1024 if enabled else None
+
 def tune_socket(sock):
-  if sock is None or not hasattr(socket, "TCP_NOTSENT_LOWAT"):
+  if sock is None or notsent_lowat is None or not hasattr(socket, "TCP_NOTSENT_LOWAT"):
     return
   try:
     sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NOTSENT_LOWAT, notsent_lowat)

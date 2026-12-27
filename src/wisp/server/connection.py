@@ -8,8 +8,14 @@ from websockets.exceptions import ConnectionClosed
 from wisp.server import ratelimit
 from wisp.server import net
 
-queue_size = 8192
+queue_size = 128
+tunnel_optimization = False
 static_path = None
+
+def set_tunnel_optimization(enabled):
+  global queue_size, tunnel_optimization
+  tunnel_optimization = enabled
+  queue_size = 8192 if enabled else 128
 
 #how long a stream has to finish connecting, in seconds
 connect_timeout = 10
@@ -87,10 +93,14 @@ class WispConnection:
     self.active_streams = {}
     self.client_ip = client_ip
     self.id = id
-    # bound the shared writer queue so the tcp read loop applies backpressure
-    # instead of buffering unbounded data and bloating latency under load
-    self.send_queue = asyncio.Queue(maxsize=8)
-    self.writer_task = asyncio.create_task(self._write_loop())
+    if tunnel_optimization:
+      # bound the shared writer queue so the tcp read loop applies backpressure
+      # instead of buffering unbounded data and bloating latency under load
+      self.send_queue = asyncio.Queue(maxsize=8)
+      self.writer_task = asyncio.create_task(self._write_loop())
+    else:
+      self.send_queue = None
+      self.writer_task = None
 
   async def _write_loop(self):
     while True:
@@ -101,7 +111,10 @@ class WispConnection:
         return
 
   async def send(self, data):
-    await self.send_queue.put(data)
+    if self.send_queue is not None:
+      await self.send_queue.put(data)
+    else:
+      await self.ws.send(data)
   
   #send the initial CONTINUE packet
   async def setup(self):
@@ -307,7 +320,8 @@ class WispConnection:
         reason = struct.unpack(close_format, payload)[0]
         self.close_stream(stream_id)
   
-    self.writer_task.cancel()
+    if self.writer_task is not None:
+      self.writer_task.cancel()
 
     #close all active streams when the websocket disconnects
     for stream_id in list(self.active_streams.keys()):

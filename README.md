@@ -72,6 +72,8 @@ options:
   --blacklist BLACKLIST
                         The path of a blacklist file with blacklisted destinations. One destination per line, and it can be a hostname, an ip address, or an ip range in cidr notation. Lines starting
                         with # are ignored.
+  --tunnel-optimization
+                        Enable experimental tunnel throughput optimizations.
 ```
 
 ## Roadmap:

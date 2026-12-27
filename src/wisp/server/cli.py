@@ -137,6 +137,7 @@ def main():
   parser.add_argument("--block-udp", action="store_true", help="Block UDP streams.")
   parser.add_argument("--block-tcp", action="store_true", help="Block TCP streams.")
   parser.add_argument("--blacklist", default=None, help="The path of a blacklist file with blacklisted destinations. One destination per line, and it can be a hostname, an ip address, or an ip range in cidr notation. Lines starting with # are ignored.")
+  parser.add_argument("--tunnel-optimization", action="store_true", help="Enable experimental tunnel throughput optimizations.")
   args = parser.parse_args()
 
   setup_logging(args.log_level)

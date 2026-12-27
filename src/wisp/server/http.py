@@ -138,6 +138,10 @@ async def request_handler(websocket, request):
 async def main(args):
   global static_path
 
+  tunnel_optimization = getattr(args, "tunnel_optimization", False)
+  connection.set_tunnel_optimization(tunnel_optimization)
+  net.set_tunnel_optimization(tunnel_optimization)
+
   if args.static:
     static_path = pathlib.Path(args.static).resolve()
     mimetypes.init()
