@@ -17,7 +17,7 @@ iface_addr_ipv4 = None
 iface_addr_ipv6 = None
 dns_order = "verbatim"
 
-tcp_size = 256*1024
+tcp_size = 64*1024
 notsent_lowat = None
 block_loopback = False
 block_private = False
@@ -81,7 +81,8 @@ def get_source_ip(addr_str):
   return None
 
 def set_tunnel_optimization(enabled):
-  global notsent_lowat
+  global tcp_size, notsent_lowat
+  tcp_size = 256*1024 if enabled else 64*1024
   notsent_lowat = 64*1024 if enabled else None
 
 def tune_socket(sock):

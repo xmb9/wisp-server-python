@@ -101,6 +101,8 @@ class WispConnection:
     else:
       self.send_queue = None
       self.writer_task = None
+      # call the websocket send directly on the default path
+      self.send = self.ws.send
 
   async def _write_loop(self):
     while True:
@@ -111,10 +113,7 @@ class WispConnection:
         return
 
   async def send(self, data):
-    if self.send_queue is not None:
-      await self.send_queue.put(data)
-    else:
-      await self.ws.send(data)
+    await self.send_queue.put(data)
   
   #send the initial CONTINUE packet
   async def setup(self):
@@ -306,13 +305,7 @@ class WispConnection:
         stream = self.active_streams.get(stream_id)
         if not stream:
           continue
-        try:
-          stream["queue"].put_nowait(payload)
-        except asyncio.QueueFull:
-          #the client sent more data than the stream can buffer - reset the stream
-          logging.debug(f"({self.id}) Stream {stream_id} reset for exceeding its send buffer")
-          await self.send_close_packet(stream_id, 0x03)
-          self.close_stream(stream_id)
+        await stream["queue"].put(payload)
       
       elif packet_type == 0x04: #CLOSE packet
         if len(payload) < 1:
